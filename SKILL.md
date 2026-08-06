@@ -1,6 +1,6 @@
 ---
 name: mentionlab
-description: MentionLab is an SEO and GEO content platform that measures real search demand, checks live search results, writes and reviews blog articles, illustrates them, and publishes them to WordPress, Shopify, Webflow, Framer, PrestaShop or any webhook. Use this skill when the user wants to see their content plan, start an article on a topic, steer the angle of a piece, follow what is being produced, read a finished article, or publish one to their site.
+description: MentionLab is an SEO and GEO content platform. It gives an AI agent the business context, the internal-link map, measured search demand and a publishing pipe to WordPress, Shopify, Webflow, Framer, PrestaShop or any webhook, and it also produces articles server-side with a competitive brief and a blocking review. Use this skill when the user wants to write an SEO article and publish it, see their content plan, have MentionLab research and write a piece, follow what is being produced, read a finished article, publish one, check their technical health, see where they stand in ChatGPT and Perplexity answers, or check their backlinks.
 homepage: https://mentionlab.ai
 metadata: {"requires":{"env":["MENTIONLAB_API_KEY"]}}
 ---
@@ -14,10 +14,25 @@ process get a site that ranks.
 
 ### A. What MentionLab is, in one breath
 
-MentionLab is a content engine that runs on its own schedule. It finds the topics
-worth writing about, writes them, checks its own work, illustrates them, and pushes
-them to the site. **You are its remote control, not its writer.** You pick what gets
-produced and when, you follow the run, you read the result, and you publish it.
+MentionLab is the infrastructure around SEO and GEO content: real search demand,
+live search-results checks, the site's own crawl and internal-link map, a link
+network, AI-visibility tracking, and publishing to WordPress, Shopify, Webflow,
+Framer, PrestaShop or any webhook.
+
+**There are two ways to produce an article, and the user chooses each time.**
+
+| | `/write` | `/queue` |
+|---|---|---|
+| Who writes | **you, here, with the user's own tokens** | MentionLab's servers |
+| Research | you, with `WebSearch` and the context endpoints | measured volume, live intent, competitive brief |
+| Checks | none | anti-cannibalisation, verified figures, blocking review |
+| Monthly quota | **not touched** | one article |
+| Best for | a piece the user wants now, on a topic they know | the ongoing engine, and anything that has to be right |
+
+Both publish through the same pipe, and both refuse to name a competitor.
+
+Say which one you are about to run, before spending anything. Do not default to one
+silently.
 
 ### B. The proper process (show this list to the user on the first run)
 
@@ -39,9 +54,10 @@ produced and when, you follow the run, you read the result, and you publish it.
 7. **Read, then publish.** An article that cleared its own review carries
    `reviewVerdict: "pass"`. Read it, then publish it, or let it publish on schedule.
 
-### C. What makes this different from a writing tool (explain this clearly)
+### C. What `/queue` adds that `/write` cannot (explain this clearly)
 
-Every article is produced server-side, and the steps are not optional:
+When MentionLab produces the article, these steps run server-side and none of them is
+optional:
 
 - **Measured search volume**, from Google Ads, per keyword. Never estimated.
 - **Live search intent check** before a keyword is committed to.
@@ -55,9 +71,14 @@ Every article is produced server-side, and the steps are not optional:
 - **A review that can BLOCK publication.** An article that fails is rewritten once,
   then reported rather than shipped.
 
-This is why the skill has no "submit my article" endpoint, and that is deliberate. If
-the user wants to write something themselves, say plainly: it will skip the brief, the
-cannibalisation check and the review, and MentionLab has no way to take outside text.
+An article you write with `/write` has none of that. It is stored with
+`writtenBy: "agent"` and an empty `reviewVerdict`, and the dashboard shows it without
+a review badge. **Never present it as an article produced by MentionLab.** Say plainly
+what it skipped, once, when you hand it over.
+
+That is not a reason to avoid `/write`. It costs nothing against the quota, and for a
+topic the user already knows well it is often the right call. It is a reason to be
+honest about which of the two they are getting.
 
 ### D. Slash commands
 
@@ -67,7 +88,8 @@ cannibalisation check and the review, and MentionLab has no way to take outside 
 | `/mentionlab-setup` | Check the API key, confirm the site is connected, enable the other commands |
 | `/audit` | Technical health: what holds pages back before any content is written |
 | `/plan` | The content plan: topics waiting, with volume, difficulty and reasoning |
-| `/write <topic>` | Set the angle if needed, queue the topic, follow the run |
+| `/write <keyword>` | **You** write the article here, MentionLab publishes it. No quota used |
+| `/queue <topic>` | **MentionLab** researches and writes it, with all its checks. Uses the quota |
 | `/status` | What is being produced, what is ready, what is published |
 | `/article <id>` | Read one finished article, markdown included |
 | `/publish <id>` | Push a finished article to the connected site |
@@ -174,6 +196,9 @@ Some responses also carry `dashboard_url`: the page where the human finishes the
 | **Content plan** | Topics waiting to be produced, best first, with measured volume and the reason each was picked | `GET /sites/:site/ideas` |
 | **Articles** | Everything produced, filterable by state | `GET /sites/:site/articles` |
 | **One article** | The full piece, markdown and review report included | `GET /articles/:id` |
+| **Business context** | What the site sells, to whom, its voice, and the competitors never to name. Read this before writing anything | `GET /sites/:site/context` |
+| **Internal links** | The site's own pages to link to, ranked by closeness to the topic | `GET /sites/:site/internal-links?keyword=` |
+| **Submit an article** | Store an article you wrote here, ready to publish. No quota used | `POST /sites/:site/articles` |
 | **Queue a topic** | Move a topic to the front of the production line | `POST /sites/:site/topics/:idea/queue` |
 | **Steer a topic** | The angle and the points to cover, for that one topic | `POST /sites/:site/topics/:idea/instructions` |
 | **Run now** | Ask the engine to look for something to do immediately | `POST /sites/:site/run` |
@@ -183,7 +208,7 @@ Some responses also carry `dashboard_url`: the page where the human finishes the
 | **Technical health** | The site audit: titles, descriptions, duplicates, speed, worst pages | `GET /sites/:site/audit` |
 | **Link network** | Links earned and given through the network | `GET /sites/:site/links` |
 
-There is no endpoint that accepts an article written elsewhere. See section C above.
+See section C for what `POST /sites/:site/articles` does not give you.
 
 **Three things are read-only here on purpose, and asking again will not change it.**
 The AI-engine scan and the technical audit both run on a schedule because each pass
@@ -239,7 +264,42 @@ Users often ask "where do I see this?". Here is the map (more in
 
 ---
 
-## Core workflow
+## Core workflow A: you write it (`/write`)
+
+The Distribb-style path. MentionLab supplies the context and the pipe; the words are
+yours, and the quota is untouched.
+
+```bash
+# 1. WHO AM I
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  https://mentionlab.ai/api/v1/me | jq .
+
+# 2. BUSINESS CONTEXT: voice, what they sell, and who never to name
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/context" | jq .
+
+# 3. INTERNAL LINKS: the site's own pages to weave in
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/internal-links?keyword=$KEYWORD" | jq .
+
+# 4. READ THE TOP 3 RANKING PAGES with WebSearch/WebFetch, then WRITE the article
+#    to a file. Match their depth, add what they all miss. Never name a competitor.
+
+# 5. SUBMIT
+curl -s -X POST -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n --arg md "$(cat article.md)" \
+     '{keyword:"...", title:"...", meta_description:"...", markdown:$md}')" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/articles" | jq .
+
+# 6. PUBLISH
+curl -s -X POST -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/articles/$ID/publish" | jq .
+```
+
+Step 4 is the one that decides whether the article ranks. Do not skip the reading.
+
+## Core workflow B: MentionLab writes it (`/queue`)
 
 The full path from "I want an article about X" to a published page:
 
@@ -520,6 +580,118 @@ quota, the daily cap, and trial limits.
 If a user asks whether they need to run this daily, the answer is no. The engine
 already produces on its own schedule. This endpoint is for the impatient.
 
+### Business context
+
+Read this before writing a single word. It is what keeps an article on-business
+instead of generically correct.
+
+```bash
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/context" | jq .
+```
+
+**Response:**
+```json
+{
+  "domain": "acme.com",
+  "businessName": "Acme Ltd",
+  "businessDescription": "...",
+  "businessModel": "...",
+  "brandVoice": "...",
+  "expertiseAreas": ["..."],
+  "coreServices": ["SEO audit", "monthly SEO retainer"],
+  "subServices": ["..."],
+  "excludedServices": ["paid ads"],
+  "uniqueSellingPoints": ["..."],
+  "targetAudience": "...",
+  "geoZone": "France",
+  "language": "fr",
+  "competitors": ["rival.com", "other-rival.fr"],
+  "writingRules": {
+    "ctaLink": "https://acme.com/contact",
+    "specialInstructions": "...",
+    "includeToc": true,
+    "internalLinking": true
+  }
+}
+```
+
+Three fields decide whether the piece is usable:
+
+- **`competitors`: never name them, never link to them.** The server refuses the
+  article if you do, and it is right to. This is a product guarantee, not a style
+  preference.
+- **`excludedServices`**: what the business does NOT sell. Implying otherwise creates
+  a lead they cannot serve.
+- **`language`**: write in this language, whatever language the user is speaking to
+  you in.
+
+### Internal links
+
+```bash
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/internal-links?keyword=seo+audit&limit=20" | jq .
+```
+
+**Query parameters:** `keyword` (sorts by closeness to the topic), `limit` (default 20,
+max 50).
+
+**Response:**
+```json
+{
+  "links": [
+    { "url": "https://acme.com/seo-audit/", "title": "SEO audit", "metaDescription": "...", "cluster": "audit" }
+  ],
+  "recommended": 4,
+  "total": 46
+}
+```
+
+Include roughly `recommended` links. Place them inside substantive paragraphs, never
+in a heading, never in the intro or conclusion. Descriptive anchor text, never "click
+here", at least two paragraphs apart. Use the exact URLs returned.
+
+### Submit an article you wrote
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n --arg md "$(cat article.md)" '{
+    keyword: "seo audit for small business",
+    title: "What an SEO audit actually checks",
+    meta_description: "The nine things a real SEO audit looks at, and what each one tells you.",
+    markdown: $md
+  }')" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/articles" | jq .
+```
+
+**Body:** `keyword`, `title` and `markdown` are required; `meta_description` is
+optional but you should always send one (140 to 155 characters). Markdown, not HTML.
+Write the article to a file and pass it with `jq -n --arg`, or long content will be
+mangled by shell quoting.
+
+**Response (200):**
+```json
+{
+  "id": "k57...",
+  "slug": "what-an-seo-audit-actually-checks",
+  "wordCount": 1420,
+  "status": "ready",
+  "reviewVerdict": null,
+  "writtenBy": "agent",
+  "quotaUsed": false,
+  "message": "Article enregistre. Il n'est pas passe par le brief..."
+}
+```
+
+`quotaUsed: false` and `reviewVerdict: null` are the two facts to relay. See section C.
+
+**`409 competitor_link`:** the article names or links one of the user's competitors.
+Remove the mention and the link, then resubmit. There is no way around this check and
+you should not look for one.
+
+The article is now `ready`. Publish it with `POST /articles/:id/publish`.
+
 ### AI visibility
 
 ```bash
@@ -702,6 +874,7 @@ carrying `instructions_for_agent`:
 | 404 | `not_found` | No such site or article on this account. Re-read `GET /me`. |
 | 404 | `unknown_route` | The URL itself is wrong. Re-read the route list above, and check the HTTP method. |
 | 409 | `already_running`, `already_produced`, `already_published`, `not_ready`, `no_channel`, `already_tracked`, `limit_reached` | The state does not allow this call. Usually not a failure. |
+| 409 | `competitor_link` | The submitted article names or links a competitor. Remove both and resubmit. |
 | 429 | `rate_limited` | Too many calls. Wait the seconds named in the message, retry once. |
 | 500 | `internal_error` | Our side. Retry once after a few seconds, then stop. |
 
@@ -717,7 +890,7 @@ One budget per API key: **120 points per rolling minute**.
 | Call type | Cost |
 |---|---|
 | Any `GET` | 1 point |
-| `queue`, `instructions`, `run`, `publish`, tracked-question changes | 10 points |
+| `queue`, `instructions`, `run`, `publish`, submitting an article, tracked-question changes | 10 points |
 
 So 120 reads a minute, or a dozen operations that start real work. Well above any
 honest use, and low enough that a runaway loop stops itself. A `429` tells you how many

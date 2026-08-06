@@ -27,10 +27,14 @@ No installation needed for the API. The skill uses `curl` and `jq`. The first ti
 loads, it walks the user through the proper process: account and onboarding, connect the
 site, let the first discovery finish, read the plan, steer, queue, publish.
 
-## What makes it different
+## Two ways to produce an article
 
-You do not write the articles, and that is the point. Each piece is produced
-server-side through steps that are not optional:
+**`/write` - you write it.** MentionLab hands you the business context, the pages to
+link to, and the publishing pipe. Your agent writes the words with your own tokens.
+It does not touch your monthly quota.
+
+**`/queue` - MentionLab writes it.** The full pipeline runs server-side, with steps
+that are not optional:
 
 - Search volume measured through Google Ads, per keyword, never estimated
 - Search intent verified live before a keyword is committed to
@@ -39,8 +43,10 @@ server-side through steps that are not optional:
 - Figures verified at brief time, never recalled from memory
 - A review that can block publication, with one rewrite before anything is reported
 
-There is no endpoint that accepts an article written elsewhere. A piece that skipped
-the brief, the cannibalisation check and the review is not the same product.
+An article submitted through `/write` has none of those checks. It is stored with
+`writtenBy: "agent"` and no review verdict, and the skill is instructed to say so
+rather than pass it off as MentionLab output. Both paths publish through the same
+pipe, and both refuse to name a competitor.
 
 ## Slash commands
 
@@ -50,7 +56,8 @@ the brief, the cannibalisation check and the review is not the same product.
 | `/mentionlab-setup` | Check the API key, confirm the site is connected, enable the commands |
 | `/audit` | Technical health: what holds pages back before any content is written |
 | `/plan` | The content plan: topics waiting, with measured volume, difficulty and reasoning |
-| `/write <topic>` | Set the angle if needed, queue the topic, follow the run |
+| `/write <keyword>` | **You** write the article here, MentionLab publishes it. No quota used |
+| `/queue <topic>` | **MentionLab** researches and writes it, with all its checks. Uses the quota |
 | `/status` | What is in production, what is ready, what is published |
 | `/article <id>` | Read one finished article, markdown included |
 | `/publish <id>` | Push a finished article to the connected site |
@@ -75,6 +82,21 @@ curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
 # The content plan
 curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
   "https://mentionlab.ai/api/v1/sites/$SITE/ideas?limit=50" | jq .
+
+# Business context: voice, what they sell, competitors to never name
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/context" | jq .
+
+# Pages to link to, ranked by closeness to the topic
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/internal-links?keyword=seo+audit" | jq .
+
+# Submit an article you wrote yourself (no quota used)
+curl -s -X POST -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n --arg md "$(cat article.md)" \
+     '{keyword:"seo audit", title:"...", meta_description:"...", markdown:$md}')" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/articles" | jq .
 
 # Steer a topic BEFORE queueing it
 curl -s -X POST -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
