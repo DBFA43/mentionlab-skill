@@ -1,7 +1,7 @@
 ## Install as a skill
 
 ```bash
-npx skills add mentionlab/mentionlab-skill
+npx skills add DBFA43/mentionlab-skill
 ```
 
 # MentionLab SEO Skill
