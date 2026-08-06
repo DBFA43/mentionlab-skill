@@ -1,18 +1,20 @@
 # How an article is made
 
 The steps between "queue this topic" and "here is a finished article", why each one
-exists, and why this skill has no endpoint to submit text written somewhere else.
+exists, and what you give up when you write the article yourself instead.
 
 Read this when a user asks what they are paying for, why an article took twenty minutes,
-why a topic they asked for was not written, or whether they can just write it themselves
-and push it.
+why a topic they asked for was not written, or which of `/write` and `/queue` they
+should be using.
 
 ---
 
-## The pipeline
+## The pipeline `/queue` runs
 
-Every article goes through the same seven steps, server-side. None of them is optional
-and none of them can run in this session.
+Every article produced by MentionLab goes through the same steps, server-side. None of
+them is optional, and none of them can run in this session: they need measured demand,
+live search results and the site's own crawl, which is exactly what the subscription
+pays for.
 
 ### 1. Discovery
 Before anything is written, MentionLab builds a content plan: semantic expansion around
@@ -77,30 +79,43 @@ The whole run takes roughly twenty minutes. `phase` in the API tells you where i
 
 ---
 
-## Why there is no submit endpoint
+## The other path: you write it (`/write`)
 
-An article written in this session by an AI agent, however good, has skipped:
+You can also write the article here and hand it over finished. That is a first-class
+path, not a workaround, and it is what `/write` does:
 
-- the measured volume check
-- the live intent check
-- the cannibalisation gate against the site's own pages
-- the competitive brief and the length derived from it
-- the fact verification
-- the blocking review
+1. `GET /sites/:site/context` gives you the business, the voice, what they do not sell,
+   and the competitors never to name.
+2. `GET /sites/:site/internal-links?keyword=` gives you the site's own pages to link to,
+   sorted by closeness to your topic.
+3. You read what currently ranks with `WebSearch`, then you write, with the user's own
+   tokens.
+4. `POST /sites/:site/articles` stores it.
+5. `POST /articles/:id/publish` pushes it through the same pipe as everything else.
 
-Accepting that text through the API would put it in the same list, with the same badge,
-as pieces that went through all of it. The user would have no way to tell them apart,
-and MentionLab would be selling a promise it no longer keeps.
+Two things are true about that article and you must say both:
 
-So: if a user wants to write something themselves, that is entirely legitimate. Tell
-them plainly what it skips, and let them publish it through their CMS directly. Do not
-present it as a MentionLab article.
+**It costs nothing against the monthly quota.** That quota pays for the pipeline above,
+not for storing a text. `quotaUsed: false` in the response.
+
+**It skipped every check in that pipeline**: measured volume, live intent, the
+competitive brief and the length derived from it, the cannibalisation gate, the fact
+verification, the blocking review. It comes back with `writtenBy: "agent"` and
+`reviewVerdict: null`, and the dashboard shows it without a review badge.
+
+So never present it as an article produced by MentionLab. Say once, plainly, what it is:
+an article you wrote, published through their site. If the user wants the full treatment
+on that topic, `/queue` is the command, and it draws on the quota.
+
+One check does still apply, on both paths: an article that names or links a competitor
+is refused with `409 competitor_link`. That is a product guarantee. Remove the mention
+and the link, then resubmit.
 
 ---
 
 ## What this means for you, the agent
 
-**Your leverage is upstream, not downstream.** You cannot write better than the pipeline
+**On `/queue`, your leverage is upstream.** You cannot write better than the pipeline
 because you do not have its inputs. You can, however, make it produce the right thing:
 
 - Pick the topic that matters commercially, out of a plan of forty.
@@ -110,6 +125,10 @@ because you do not have its inputs. You can, however, make it produce the right 
   just seeing a list of titles.
 - Read `reviewReport` when quality comes up, instead of forming your own opinion of the
   text.
+
+**On `/write`, your leverage is the reading.** Nothing checks your work, so the top 3
+ranking pages are the only brief you get. Match their depth, then add what they all
+miss. Skipping that step is what produces an article that sits at position 60.
 
 **And two things you should never do:**
 

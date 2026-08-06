@@ -203,7 +203,7 @@ that starts real work (queue, instructions, run, publish) costs 10.
 | File | What it covers |
 |---|---|
 | [`references/getting-started.md`](./references/getting-started.md) | What onboarding collects, connecting the site, and what to check before writing anything |
-| [`references/how-articles-are-made.md`](./references/how-articles-are-made.md) | The server-side pipeline, step by step, and why there is no submit endpoint |
+| [`references/how-articles-are-made.md`](./references/how-articles-are-made.md) | The server-side pipeline step by step, and what `/write` gives up by skipping it |
 | [`references/plan-and-quota.md`](./references/plan-and-quota.md) | The offer, the quota, the three rhythms, and the link network |
 | [`references/platform-guide.md`](./references/platform-guide.md) | Where things live in the dashboard, and the API equivalent of each screen |
 

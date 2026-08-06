@@ -266,8 +266,8 @@ Users often ask "where do I see this?". Here is the map (more in
 
 ## Core workflow A: you write it (`/write`)
 
-The Distribb-style path. MentionLab supplies the context and the pipe; the words are
-yours, and the quota is untouched.
+MentionLab supplies the context and the pipe; the words are yours, and the quota is
+untouched.
 
 ```bash
 # 1. WHO AM I
@@ -751,7 +751,7 @@ curl -s -X POST -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
   "https://mentionlab.ai/api/v1/sites/$SITE/visibility/prompts/$ID/remove" | jq .
 ```
 
-**Response:**
+**Response to the list call:**
 ```json
 {
   "prompts": [
@@ -760,6 +760,10 @@ curl -s -X POST -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
   "limit": 25
 }
 ```
+
+The two write calls answer short, and do NOT return the list: adding gives
+`{ "ok": true, "id": "js7...", "message": "..." }`, removing gives `{ "ok": true }`.
+Call the list again if you want to show the user where they stand.
 
 `addedBy` is `mentionlab` for the questions generated at onboarding, `you` for the
 ones added through this API. Cap of 25: past that, each scan costs without teaching
