@@ -1,50 +1,140 @@
-# MentionLab skill
-
-Drive [MentionLab](https://mentionlab.ai) from Claude Code, Cursor or Codex.
+## Install as a skill
 
 ```bash
-npx skills add mentionlab/seo-agent
-export MENTIONLAB_API_KEY=ml_live_...
+npx skills add mentionlab/mentionlab-skill
 ```
 
-The key is in your MentionLab settings, under **AI agent**.
+# MentionLab SEO Skill
 
-## What it does
+Drive an SEO and GEO content engine from the AI agent you already use. MentionLab
+provides the infrastructure: measured search demand, live search-results checks, a
+competitive brief, article production, a review that can block publication, generated
+illustrations, and publishing to WordPress, Shopify, Webflow, Framer, PrestaShop or any
+webhook.
 
-MentionLab researches, writes, reviews, illustrates and publishes SEO and GEO
-blog articles for your website, on its own schedule. This skill lets you drive
-it from your editor:
+Works in Claude Code, Cursor, Codex, and any agent that can run `curl`.
+
+## Quick start
+
+```bash
+export MENTIONLAB_API_KEY=ml_live_your_key_here
+
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  https://mentionlab.ai/api/v1/me | jq .
+```
+
+No installation needed for the API. The skill uses `curl` and `jq`. The first time it
+loads, it walks the user through the proper process: account and onboarding, connect the
+site, let the first discovery finish, read the plan, steer, queue, publish.
+
+## What makes it different
+
+You do not write the articles, and that is the point. Each piece is produced
+server-side through steps that are not optional:
+
+- Search volume measured through Google Ads, per keyword, never estimated
+- Search intent verified live before a keyword is committed to
+- A competitive brief built from the pages that rank right now: length, structure, formats
+- An anti-cannibalisation gate against the site's own pages and its Search Console data
+- Figures verified at brief time, never recalled from memory
+- A review that can block publication, with one rewrite before anything is reported
+
+There is no endpoint that accepts an article written elsewhere. A piece that skipped
+the brief, the cannibalisation check and the review is not the same product.
+
+## Slash commands
 
 | Command | What it does |
 |---|---|
-| `/mentionlab` | Status of your site: quota, what is running, what is ready |
-| `/sujets` | Your content plan, with the measured search volume of each topic |
-| `/rediger <topic>` | Start an article on a topic |
-| `/etat` | What is being written right now |
-| `/article <title>` | Read a finished article |
-| `/publier <title>` | Publish a finished article to your site |
+| `/mentionlab` | Overview, account status, and the proper process |
+| `/mentionlab-setup` | Check the API key, confirm the site is connected, enable the commands |
+| `/plan` | The content plan: topics waiting, with measured volume, difficulty and reasoning |
+| `/write <topic>` | Set the angle if needed, queue the topic, follow the run |
+| `/status` | What is in production, what is ready, what is published |
+| `/article <id>` | Read one finished article, markdown included |
+| `/publish <id>` | Push a finished article to the connected site |
 
-## What it does not do
+Command files live in `commands/`. If your installer does not register them
+automatically, run `/mentionlab-setup` or copy `commands/*.md` into your project's
+`.claude/commands/` folder.
 
-**It does not write the articles.** That runs on MentionLab's servers, and
-that is the point: measured search volume, live SERP intent check, a brief
-built from the pages that currently rank, a cannibalisation gate against your
-existing pages, facts verified before writing, and a review that can block
-publication. None of that fits in a prompt, and none of it runs on your machine
-or on your tokens.
+## Commands (raw API)
 
-So this skill picks the topic, follows the run, reads the result and publishes
-it. It has no endpoint to submit text written somewhere else.
+```bash
+# Account and site IDs
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  https://mentionlab.ai/api/v1/me | jq .
 
-It also cannot touch billing, your subscription or your sites. Those live in
-the dashboard.
+# One site: quota, rhythm, publishing channel
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/sites/$SITE" | jq .
 
-## API
+# The content plan
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/ideas?limit=50" | jq .
 
-Everything the skill does goes through `https://mentionlab.ai/api/v1` with an
-`Authorization: Bearer` header. The endpoints are documented in
-[`SKILL.md`](./SKILL.md) if you want to script against them directly.
+# Steer a topic BEFORE queueing it
+curl -s -X POST -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"instructions":"Angle: independent shops. Cover the 2026 rules and the real cost."}' \
+  "https://mentionlab.ai/api/v1/sites/$SITE/topics/$IDEA/instructions" | jq .
 
-## Commands not showing up?
+# Queue it
+curl -s -X POST -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/topics/$IDEA/queue" | jq .
 
-Copy `commands/*.md` into your project's `.claude/commands/` folder.
+# Follow production
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/articles?status=ready" | jq .
+
+# Read one article
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/articles/$ID" | jq -r .markdown
+
+# Publish it
+curl -s -X POST -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/articles/$ID/publish" | jq .
+```
+
+## Errors tell your agent what to do
+
+Every error carries a stable code, a message already written for a human, and an
+`instructions_for_agent` field:
+
+```json
+{
+  "error": "no_channel",
+  "message": "Aucun canal de publication n'est connecte sur ce site.",
+  "instructions_for_agent": "Aucun site n'est connecte pour recevoir l'article. Dis a l'utilisateur de connecter le sien dans le tableau de bord. En attendant, le texte complet reste disponible en markdown via GET /api/v1/articles/:id, il peut le publier a la main.",
+  "dashboard_url": "https://mentionlab.ai/dashboard"
+}
+```
+
+Several of those responses are not failures at all. A topic already in production and
+an article already live both come back as `409`, and both mean the work is done. Follow
+`instructions_for_agent` instead of guessing.
+
+## What this API cannot do, on purpose
+
+Nothing here touches money or destroys anything: no subscription, no payment method,
+no cancellation, no site deletion. A stolen key can neither spend nor destroy. Those
+actions live in the dashboard.
+
+## Rate limits
+
+One budget per key: 120 points per rolling minute. A read costs 1 point, an operation
+that starts real work (queue, instructions, run, publish) costs 10.
+
+## References
+
+| File | What it covers |
+|---|---|
+| [`references/getting-started.md`](./references/getting-started.md) | What onboarding collects, connecting the site, and what to check before writing anything |
+| [`references/how-articles-are-made.md`](./references/how-articles-are-made.md) | The server-side pipeline, step by step, and why there is no submit endpoint |
+| [`references/plan-and-quota.md`](./references/plan-and-quota.md) | The offer, the quota, the three rhythms, and the link network |
+| [`references/platform-guide.md`](./references/platform-guide.md) | Where things live in the dashboard, and the API equivalent of each screen |
+
+## Get an API key
+
+Sign up at [mentionlab.ai](https://mentionlab.ai). The key is in the dashboard
+afterwards, under Settings, tab AI agent.
