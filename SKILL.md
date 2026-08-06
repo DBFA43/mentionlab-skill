@@ -65,11 +65,14 @@ cannibalisation check and the review, and MentionLab has no way to take outside 
 |---|---|
 | `/mentionlab` | Overview, account status, and the proper process above |
 | `/mentionlab-setup` | Check the API key, confirm the site is connected, enable the other commands |
+| `/audit` | Technical health: what holds pages back before any content is written |
 | `/plan` | The content plan: topics waiting, with volume, difficulty and reasoning |
 | `/write <topic>` | Set the angle if needed, queue the topic, follow the run |
 | `/status` | What is being produced, what is ready, what is published |
 | `/article <id>` | Read one finished article, markdown included |
 | `/publish <id>` | Push a finished article to the connected site |
+| `/visibility` | Where the site stands in ChatGPT, Perplexity and Gemini answers |
+| `/links` | Links earned and given through the network |
 
 If these commands are not available when the user types them, run `/mentionlab-setup`
 (or copy this skill's `commands/*.md` into the project's `.claude/commands/` folder).
@@ -115,8 +118,24 @@ curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
   https://mentionlab.ai/api/v1/me | jq .
 ```
 
-A `401` means the key is wrong or was revoked. Send the user to
-https://mentionlab.ai/dashboard, Settings, AI agent. Do not retry.
+**A `401` usually means the person has no MentionLab account yet.** That is the
+normal first run: someone installs this skill, types a command, and has never signed
+up. Do not treat it as a broken key.
+
+Ask them which case they are in:
+
+- **No account.** Send them to **https://mentionlab.ai/auth/sign-up**. Signing up is
+  what creates their site, learns their business, and builds the first content plan.
+  The API key appears afterwards in the dashboard, under Settings, tab AI agent.
+  Nothing in this skill works before that, and there is no way around it: every call
+  runs against their own account and their own content.
+- **Account, wrong key.** They create a new one at the same place.
+
+Either way they then run `export MENTIONLAB_API_KEY=ml_live_...`. Stop there and wait
+for them to confirm. Do not retry, and do not invent a workaround.
+
+The `401` body carries `instructions_for_agent` and `signup_url`, already written for
+this. Relay them rather than improvising.
 
 If the account has several sites, ask which one once, then reuse that ID for the rest
 of the conversation. Never guess.
@@ -159,8 +178,19 @@ Some responses also carry `dashboard_url`: the page where the human finishes the
 | **Steer a topic** | The angle and the points to cover, for that one topic | `POST /sites/:site/topics/:idea/instructions` |
 | **Run now** | Ask the engine to look for something to do immediately | `POST /sites/:site/run` |
 | **Publish** | Push a finished article to the connected channel | `POST /articles/:id/publish` |
+| **AI visibility** | Where the site stands in ChatGPT, Perplexity, Gemini and AI Overviews answers, question by question, plus who gets cited instead | `GET /sites/:site/visibility` |
+| **Tracked questions** | The buyer questions asked to the engines each week, and adding or removing one | `GET`/`POST /sites/:site/visibility/prompts` |
+| **Technical health** | The site audit: titles, descriptions, duplicates, speed, worst pages | `GET /sites/:site/audit` |
+| **Link network** | Links earned and given through the network | `GET /sites/:site/links` |
 
 There is no endpoint that accepts an article written elsewhere. See section C above.
+
+**Three things are read-only here on purpose, and asking again will not change it.**
+The AI-engine scan and the technical audit both run on a schedule because each pass
+costs real measurements across five engines and a full crawl; neither has a button in
+the dashboard either. And the link-network switch lives on the Backlinks page and
+nowhere else, so nothing can turn it back on behind the user's back. You read the
+latest result; you do not trigger the spend.
 
 Nothing in this API touches money or destroys anything: no subscription, no payment
 method, no cancellation, no deletion. A stolen key cannot spend or destroy. Billing and
@@ -490,6 +520,155 @@ quota, the daily cap, and trial limits.
 If a user asks whether they need to run this daily, the answer is no. The engine
 already produces on its own schedule. This endpoint is for the impatient.
 
+### AI visibility
+
+```bash
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/visibility" | jq .
+```
+
+**Response:**
+```json
+{
+  "status": "ready",
+  "score": 42,
+  "lastRunAt": 1785211453664,
+  "shareOfVoice": 12,
+  "promptsTracked": 21,
+  "promptsCited": 4,
+  "history": [{ "date": 1780779683744, "score": 0 }],
+  "prompts": [
+    {
+      "question": "best accounting software for freelancers",
+      "cited": true,
+      "mentioned": true,
+      "position": 2,
+      "byEngine": { "chatgpt": true, "perplexity": false }
+    }
+  ],
+  "citedPages": [{ "url": "https://acme.com/blog/x", "mentions": 3 }],
+  "competitors": [{ "domain": "rival.com", "mentions": 9 }]
+}
+```
+
+`status` is `never_run`, `running`, `ready` or `failed`. The scan runs weekly on its
+own. **There is no endpoint to trigger one**, on purpose: each pass queries five
+engines and costs real money, which is also why the dashboard has no button either.
+
+`cited` means an engine quoted the site with a link. `mentioned` means the brand was
+named without a link. The gap between the two is the whole GEO game.
+
+Lead with `promptsCited` out of `promptsTracked`: it is the concrete number. `score`
+and `shareOfVoice` are context.
+
+### Tracked questions
+
+```bash
+# list
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/visibility/prompts" | jq .
+
+# track one more
+curl -s -X POST -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"best accounting software for freelancers"}' \
+  "https://mentionlab.ai/api/v1/sites/$SITE/visibility/prompts" | jq .
+
+# stop tracking one
+curl -s -X POST -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/visibility/prompts/$ID/remove" | jq .
+```
+
+**Response:**
+```json
+{
+  "prompts": [
+    { "id": "js7...", "question": "best crm for small business", "active": true, "addedBy": "mentionlab" }
+  ],
+  "limit": 25
+}
+```
+
+`addedBy` is `mentionlab` for the questions generated at onboarding, `you` for the
+ones added through this API. Cap of 25: past that, each scan costs without teaching
+anything new, and `already_tracked` / `limit_reached` come back as `409`.
+
+A new question joins the next weekly pass; it is not scanned on the spot. Say so.
+
+**Add questions a buyer would type**, not brand questions. "Is [brand] any good"
+teaches nothing. "Best accounting software for freelancers" is where the business
+either appears or does not.
+
+### Technical health
+
+```bash
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/audit" | jq .
+```
+
+**Response:**
+```json
+{
+  "available": true,
+  "checkedAt": 1785211453664,
+  "stale": false,
+  "healthScore": 76,
+  "scores": { "seo": 97, "llm": 93, "speed": 39 },
+  "responseMs": 1140,
+  "webVitals": { "lcp": 2.4, "cls": 0.02, "tbt": 180, "fcp": 1.1, "si": 3.2 },
+  "pagesWithIssues": 9,
+  "summary": {
+    "missing_title": 0, "missing_desc": 7, "dup_titles": 0,
+    "dup_meta": 0, "broken": 0, "redirects": 11, "thin": 1
+  },
+  "checks": [{ "label": "Meta descriptions", "ok": false }],
+  "pages": [
+    {
+      "url": "https://acme.com/case-studies/x",
+      "score": 56,
+      "issues": [{ "label": "Missing meta description", "priority": "warning" }]
+    }
+  ]
+}
+```
+
+`available: false` means the first crawl has not finished. `stale: true` means the
+check is over a month old. It recomputes after every crawl and on a monthly
+schedule; **there is no endpoint to force it.**
+
+Break `healthScore` into its three parts before commenting. A site at 97 on SEO and
+39 on speed has a speed problem, and "76 overall" hides that.
+
+`pages` is already sorted worst first and capped at 50. Give the user three to five
+prioritised actions, not the list.
+
+### Link network
+
+```bash
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/links" | jq .
+```
+
+**Response:**
+```json
+{
+  "optedIn": true,
+  "receivedCount": 3,
+  "givenCount": 5,
+  "received": [
+    { "fromDomain": "partner.com", "toUrl": "https://acme.com/blog/x", "anchor": "...", "date": 1756512000000 }
+  ]
+}
+```
+
+Read `optedIn` first: when it is `false` everything else is zero, and that is the
+explanation. The switch is on the Backlinks page in the dashboard. **No endpoint
+flips it**, so nothing turns the network back on behind the user's back.
+
+The network works on reciprocity: a site that gives nothing receives little. Links
+arrive as partner articles get written, never on demand. Do not promise a number or
+a date.
+
 ### Publish
 
 ```bash
@@ -522,7 +701,7 @@ carrying `instructions_for_agent`:
 | 401 | `missing_key`, `invalid_key` | No key, wrong key, or a revoked key. Stop, do not retry. |
 | 404 | `not_found` | No such site or article on this account. Re-read `GET /me`. |
 | 404 | `unknown_route` | The URL itself is wrong. Re-read the route list above, and check the HTTP method. |
-| 409 | `already_running`, `already_produced`, `already_published`, `not_ready`, `no_channel` | The state does not allow this call. Usually not a failure. |
+| 409 | `already_running`, `already_produced`, `already_published`, `not_ready`, `no_channel`, `already_tracked`, `limit_reached` | The state does not allow this call. Usually not a failure. |
 | 429 | `rate_limited` | Too many calls. Wait the seconds named in the message, retry once. |
 | 500 | `internal_error` | Our side. Retry once after a few seconds, then stop. |
 
@@ -538,7 +717,7 @@ One budget per API key: **120 points per rolling minute**.
 | Call type | Cost |
 |---|---|
 | Any `GET` | 1 point |
-| `queue`, `instructions`, `run`, `publish` | 10 points |
+| `queue`, `instructions`, `run`, `publish`, tracked-question changes | 10 points |
 
 So 120 reads a minute, or a dozen operations that start real work. Well above any
 honest use, and low enough that a runaway loop stops itself. A `429` tells you how many

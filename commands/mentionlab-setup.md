@@ -7,10 +7,21 @@ allowed-tools: Bash, Read, Write, Glob, Grep, WebFetch
 Load the MentionLab skill (`.claude/skills/mentionlab/` or `~/.claude/skills/mentionlab/`)
 and run setup:
 
-1. **API key.** Confirm `MENTIONLAB_API_KEY` is set and works:
+1. **Account and API key.** Confirm `MENTIONLAB_API_KEY` is set and works:
    `curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" https://mentionlab.ai/api/v1/me`.
-   If it is missing or invalid, tell the user to create one at
-   https://mentionlab.ai/dashboard, Settings, tab AI agent, then export it. Stop there.
+
+   On a `401`, **ask whether they have a MentionLab account at all** before doing
+   anything else. This is the most common first run: someone installs the skill and
+   has never signed up.
+   - **No account:** send them to https://mentionlab.ai/auth/sign-up. Explain in one
+     line what signing up does, so it is not a blind ask: it creates their site,
+     learns their business, and builds their first content plan. The key appears
+     afterwards in Settings, tab AI agent.
+   - **Account already:** they create a key at that same place.
+
+   Then `export MENTIONLAB_API_KEY=ml_live_...`. Stop and wait for confirmation.
+   Do not retry and do not look for a workaround: everything here runs against their
+   own account.
 
 2. **Pick the site.** If `/me` returns several sites, ask which one the user wants to
    work on and remember that ID for the rest of the conversation. Never guess between

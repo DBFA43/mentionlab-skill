@@ -48,11 +48,14 @@ the brief, the cannibalisation check and the review is not the same product.
 |---|---|
 | `/mentionlab` | Overview, account status, and the proper process |
 | `/mentionlab-setup` | Check the API key, confirm the site is connected, enable the commands |
+| `/audit` | Technical health: what holds pages back before any content is written |
 | `/plan` | The content plan: topics waiting, with measured volume, difficulty and reasoning |
 | `/write <topic>` | Set the angle if needed, queue the topic, follow the run |
 | `/status` | What is in production, what is ready, what is published |
 | `/article <id>` | Read one finished article, markdown included |
 | `/publish <id>` | Push a finished article to the connected site |
+| `/visibility` | Where the site stands in ChatGPT, Perplexity and Gemini answers |
+| `/links` | Links earned and given through the network |
 
 Command files live in `commands/`. If your installer does not register them
 automatically, run `/mentionlab-setup` or copy `commands/*.md` into your project's
@@ -94,7 +97,55 @@ curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
 # Publish it
 curl -s -X POST -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
   "https://mentionlab.ai/api/v1/articles/$ID/publish" | jq .
+
+# Where you stand in ChatGPT, Perplexity and Gemini answers
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/visibility" | jq .
+
+# Track one more buyer question (limit 25)
+curl -s -X POST -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"best accounting software for freelancers"}' \
+  "https://mentionlab.ai/api/v1/sites/$SITE/visibility/prompts" | jq .
+
+# Technical health of the site
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/audit" | jq .
+
+# Links earned and given through the network
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/links" | jq .
 ```
+
+## No account yet?
+
+That is the normal first run. A `401` on the very first call means the person has
+never signed up, not that something is broken. The response says so and carries the
+link:
+
+```json
+{
+  "error": "missing_key",
+  "instructions_for_agent": "Ask first whether they have a MentionLab account. If not, send them to sign up...",
+  "signup_url": "https://mentionlab.ai/auth/sign-up"
+}
+```
+
+Signing up is what creates the site, learns the business, and builds the first
+content plan. The API key appears afterwards in the dashboard, under Settings, tab
+AI agent. Nothing here works before that, by design: every call runs against the
+user's own account and their own content.
+
+## Read-only on purpose
+
+Three things cannot be triggered from here, and it is deliberate:
+
+- **The AI-engine scan** runs weekly. Each pass queries five engines.
+- **The technical audit** recomputes after every crawl and monthly. A pass is a full crawl.
+- **The link-network switch** lives on its dashboard page and nowhere else, so nothing turns it back on behind the user's back.
+
+You read the latest result; you do not trigger the spend. Neither has a button in the
+dashboard either, so this is not an API gap.
 
 ## Errors tell your agent what to do
 
