@@ -1,5 +1,5 @@
 ---
-description: The site's technical health - what is holding pages back before any content is written
+description: The site's health - technical checks plus Search Console (pages losing clicks, page-2 queries, cannibalisation)
 argument-hint: (optional - e.g. "what should I fix first")
 allowed-tools: Bash, Read, Glob, Grep, WebFetch
 ---
@@ -40,12 +40,29 @@ Load the MentionLab skill and:
    first, and for each: what to fix, on which pages, and why it matters. A user
    who gets 50 lines fixes nothing.
 
-5. **Be honest about who fixes what.** MentionLab writes and publishes articles;
+5. **Then the Search Console side**, `GET /api/v1/sites/:site/search-console?days=28`.
+   If `connected` is `false`, relay `instructions_for_agent` (the user connects
+   Google in the dashboard, one click) and move on; never estimate in its place.
+   Otherwise, in this order, with the real URLs and queries:
+   - **Totals**: clicks and position now versus the previous window, in absolute
+     numbers. Say which of the two moved.
+   - **Pages losing clicks** (`losingPages`, worst first, at most five): for each,
+     say whether it is a ranking drop (`position` worse than `previousPosition`) or
+     a demand drop (position stable, impressions down).
+   - **Page 2** (`quickWins`, top five): the queries with demand where the page sits
+     in position 11 to 20, and the page to reoptimise.
+   - **Cannibalisation** (top three): the query, the competing pages, and which one
+     should be the target.
+   - **Low CTR for the position**: from `pages`, those under position 10 whose `ctr`
+     is clearly below what that position usually earns. Title and description work.
+   State the window read (`period`) and how many pages and queries the response holds.
+
+6. **Be honest about who fixes what.** MentionLab writes and publishes articles;
    it does not edit the site's theme, its speed, or the pages it did not write.
    Most of what an audit finds is for the user or their developer. Say which
    items MentionLab will handle on its own (the articles it publishes carry their
    own titles and descriptions) and which ones it will not.
 
-**What this command cannot do:** re-run the audit. It recomputes after each crawl
+**What this command cannot do:** re-run the technical audit. It recomputes after each crawl
 and on a monthly schedule, because a full pass costs real measurements. There is
 no endpoint to force it.

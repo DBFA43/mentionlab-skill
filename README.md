@@ -7,10 +7,10 @@ npx skills add DBFA43/mentionlab-skill
 # MentionLab SEO Skill
 
 Drive an SEO and GEO content engine from the AI agent you already use. MentionLab
-provides the infrastructure: measured search demand, live search-results checks, a
-competitive brief, article production, a review that can block publication, generated
-illustrations, and publishing to WordPress, Shopify, Webflow, Framer, PrestaShop or any
-webhook.
+provides the infrastructure: the site's own Search Console data, measured search
+demand, live search-results checks, a competitive brief, article production, a review
+that can block publication, generated illustrations, and publishing to WordPress,
+Shopify, Webflow, Framer, PrestaShop or any webhook.
 
 Works in Claude Code, Cursor, Codex, and any agent that can run `curl`.
 
@@ -54,7 +54,7 @@ pipe, and both refuse to name a competitor.
 |---|---|
 | `/mentionlab` | Overview, account status, and the proper process |
 | `/mentionlab-setup` | Check the API key, confirm the site is connected, enable the commands |
-| `/audit` | Technical health: what holds pages back before any content is written |
+| `/audit` | Technical health plus Search Console: what holds pages back, which pages lose clicks, what sits on page 2 |
 | `/plan` | The content plan: topics waiting, with measured volume, difficulty and reasoning |
 | `/write <keyword>` | **You** write the article here, MentionLab publishes it. No quota used |
 | `/queue <topic>` | **MentionLab** researches and writes it, with all its checks. Uses the quota |
@@ -133,6 +133,11 @@ curl -s -X POST -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
 # Technical health of the site
 curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
   "https://mentionlab.ai/api/v1/sites/$SITE/audit" | jq .
+
+# Search Console, this window vs the previous one: pages losing clicks,
+# queries stuck on page 2, two pages competing for one query
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/search-console?days=28" | jq .
 
 # Links earned and given through the network
 curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \

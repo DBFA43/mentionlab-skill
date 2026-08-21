@@ -16,8 +16,8 @@ The dashboard is at https://mentionlab.ai/dashboard.
 | **Site overview** | One site at a glance | `GET /api/v1/sites/:site` |
 | **Topics** | Read the content plan, queue or dismiss topics | `GET /api/v1/sites/:site/ideas` |
 | **Articles** | Read, edit and publish what was produced | `GET /api/v1/sites/:site/articles`, `GET /api/v1/articles/:id` |
-| **Performance** | Positions and traffic over time | not exposed |
-| **Backlinks** | The link network switch and its state | not exposed |
+| **Performance** | Positions and traffic over time (Search Console) | `GET /api/v1/sites/:site/search-console` : pages and queries this window vs the previous one, pages losing clicks, page-2 queries, cannibalisation |
+| **Backlinks** | The link network switch and its state | state via `GET /api/v1/sites/:site/links` ; the switch itself stays on screen |
 | **Settings, Generation** | Rhythm, calls to action, brand voice, images | read-only via `GET /api/v1/sites/:site` |
 | **Settings, Publication** | Connect the site, automatic publishing | read-only via `publication` |
 | **Settings, AI agent** | Create and revoke API keys, install this skill | not exposed, on purpose |
@@ -39,9 +39,10 @@ There is no plan to add these.
 brand voice, the rhythm: each one reshapes every future article. A human should see what
 they are changing, so those are dashboard actions.
 
-**Some screens are simply not in this API yet.** Performance and the link network fall
-here. If a user asks for them, say they are in the dashboard rather than implying they
-do not exist.
+**Some controls are simply not in this API.** The link-network switch, the team and
+the white-label settings fall here. If a user asks for them, say they are in the
+dashboard rather than implying they do not exist. Performance, on the other hand, IS
+exposed: `search-console` reads the site's own Google data live.
 
 ---
 

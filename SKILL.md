@@ -1,6 +1,6 @@
 ---
 name: mentionlab
-description: MentionLab is an SEO and GEO content platform. It gives an AI agent the business context, the internal-link map, measured search demand and a publishing pipe to WordPress, Shopify, Webflow, Framer, PrestaShop or any webhook, and it also produces articles server-side with a competitive brief and a blocking review. Use this skill when the user wants to write an SEO article and publish it, see their content plan, have MentionLab research and write a piece, follow what is being produced, read a finished article, publish one, check their technical health, see where they stand in ChatGPT and Perplexity answers, or check their backlinks.
+description: MentionLab is an SEO and GEO content platform. It gives an AI agent the business context, the internal-link map, measured search demand and a publishing pipe to WordPress, Shopify, Webflow, Framer, PrestaShop or any webhook, and it also produces articles server-side with a competitive brief and a blocking review. Use this skill when the user wants to write an SEO article and publish it, see their content plan, have MentionLab research and write a piece, follow what is being produced, read a finished article, publish one, check their technical health, see where they stand in ChatGPT and Perplexity answers, or check their backlinks, and whenever they ask a question about their own Search Console data: which pages lost clicks, which queries sit on page 2, where two pages compete for the same query.
 homepage: https://mentionlab.ai
 metadata: {"requires":{"env":["MENTIONLAB_API_KEY"]}}
 ---
@@ -86,7 +86,7 @@ honest about which of the two they are getting.
 |---|---|
 | `/mentionlab` | Overview, account status, and the proper process above |
 | `/mentionlab-setup` | Check the API key, confirm the site is connected, enable the other commands |
-| `/audit` | Technical health: what holds pages back before any content is written |
+| `/audit` | Technical health plus Search Console: what holds pages back, which pages lose clicks, what sits on page 2 |
 | `/plan` | The content plan: topics waiting, with volume, difficulty and reasoning |
 | `/write <keyword>` | **You** write the article here, MentionLab publishes it. No quota used |
 | `/queue <topic>` | **MentionLab** researches and writes it, with all its checks. Uses the quota |
@@ -111,6 +111,18 @@ appears in the dashboard afterwards, under Settings, tab **AI agent**.
 ```bash
 export MENTIONLAB_API_KEY=ml_live_your_key_here
 ```
+
+**Make it stick.** An `export` dies with the terminal, and a user who comes back
+tomorrow to a `401` will think the skill is broken. When the key has been validated
+once (see below), persist it in the shell profile, then tell the user it is done:
+
+```bash
+RC="$HOME/.zshrc"; [ -n "$BASH_VERSION" ] && RC="$HOME/.bashrc"
+grep -q "MENTIONLAB_API_KEY" "$RC" 2>/dev/null || \
+  printf '\nexport MENTIONLAB_API_KEY=%s\n' "$MENTIONLAB_API_KEY" >> "$RC"
+```
+
+Never print the full key back to the user or into a file they might share.
 
 No installation required. Every call uses `curl` and `jq`.
 
@@ -154,7 +166,8 @@ Ask them which case they are in:
 - **Account, wrong key.** They create a new one at the same place.
 
 Either way they then run `export MENTIONLAB_API_KEY=ml_live_...`. Stop there and wait
-for them to confirm. Do not retry, and do not invent a workaround.
+for them to confirm. Do not retry, and do not invent a workaround. Once `/me` answers
+`200`, persist the key in their shell profile (see Setup) so it survives the terminal.
 
 The `401` body carries `instructions_for_agent` and `signup_url`, already written for
 this. Relay them rather than improvising.
@@ -198,6 +211,7 @@ Some responses also carry `dashboard_url`: the page where the human finishes the
 | **One article** | The full piece, markdown and review report included | `GET /articles/:id` |
 | **Business context** | What the site sells, to whom, its voice, and the competitors never to name. Read this before writing anything | `GET /sites/:site/context` |
 | **Internal links** | The site's own pages to link to, ranked by closeness to the topic | `GET /sites/:site/internal-links?keyword=` |
+| **Search Console** | The site's own Google data, this period vs the previous one: pages losing clicks, queries stuck on page 2, two pages competing for one query. Connected once in the dashboard | `GET /sites/:site/search-console` |
 | **Submit an article** | Store an article you wrote here, ready to publish. No quota used | `POST /sites/:site/articles` |
 | **Queue a topic** | Move a topic to the front of the production line | `POST /sites/:site/topics/:idea/queue` |
 | **Steer a topic** | The angle and the points to cover, for that one topic | `POST /sites/:site/topics/:idea/instructions` |
@@ -818,6 +832,71 @@ Break `healthScore` into its three parts before commenting. A site at 97 on SEO 
 `pages` is already sorted worst first and capped at 50. Give the user three to five
 prioritised actions, not the list.
 
+### Search Console
+
+```bash
+curl -s -H "Authorization: Bearer $MENTIONLAB_API_KEY" \
+  "https://mentionlab.ai/api/v1/sites/$SITE/search-console?days=28" | jq .
+```
+
+`days` = length of the window, 7 to 90, default 28. The window ends three days ago
+(Google's own lag) and is compared with the window of the same length just before it.
+No country filter: the site is read as Google sees it, wherever its visitors are.
+
+**Response (trimmed):**
+```json
+{
+  "connected": true,
+  "property": "sc-domain:acme.com",
+  "period": { "start": "2026-07-22", "end": "2026-08-18", "days": 28 },
+  "previousPeriod": { "start": "2026-06-24", "end": "2026-07-21" },
+  "totals": { "clicks": 1840, "impressions": 96200, "ctr": 0.019, "position": 14.2 },
+  "previousTotals": { "clicks": 2105, "impressions": 91800, "ctr": 0.023, "position": 13.1 },
+  "losingPages": [
+    { "url": "https://acme.com/blog/pricing-guide", "clicksLost": 212, "clicks": 318,
+      "previousClicks": 530, "position": 9.8, "previousPosition": 5.1 }
+  ],
+  "quickWins": [
+    { "query": "acme vs competitor", "url": "https://acme.com/compare", "impressions": 2900,
+      "clicks": 31, "position": 12.4 }
+  ],
+  "cannibalisation": [
+    { "query": "invoice template", "pages": [
+      { "url": "https://acme.com/templates/invoice", "impressions": 1400, "clicks": 60, "position": 8.2 },
+      { "url": "https://acme.com/blog/invoice-template", "impressions": 900, "clicks": 12, "position": 11.9 }
+    ] }
+  ],
+  "pages": [ { "url": "...", "clicks": 318, "previousClicks": 530, "deltaClicks": -212, "position": 9.8, "previousPosition": 5.1, "impressions": 9100, "previousImpressions": 8800, "ctr": 0.035 } ],
+  "queries": [ { "query": "...", "clicks": 90, "previousClicks": 70, "deltaClicks": 20, "position": 6.1, "previousPosition": 7.4, "impressions": 3000, "previousImpressions": 2600, "ctr": 0.03 } ],
+  "queryPages": [ { "query": "...", "url": "...", "clicks": 12, "impressions": 900, "ctr": 0.013, "position": 11.9 } ]
+}
+```
+
+`connected: false` means Search Console is not linked on this site yet (or the link
+expired). The response carries `instructions_for_agent` and the dashboard URL where
+the user connects Google in one click. Do not estimate anything in its place.
+
+Three readings are precomputed so you never have to re-derive them:
+
+- **`losingPages`**: pages ranked by clicks lost in absolute volume, worst first. This
+  is the answer to "which pages lost the most clicks?". A page that lost 80% of 12
+  clicks is not the story; a page that lost 200 clicks is. Compare `position` with
+  `previousPosition` to say whether it is a ranking drop or a demand drop.
+- **`quickWins`**: queries in average position 11 to 20 with at least 50 impressions,
+  with the page Google shows for them. Page 2 earns almost nothing; the same page in
+  position 5 can earn ten times more. This is where to reoptimise first.
+- **`cannibalisation`**: queries where two or more of the site's pages each have 50+
+  impressions. Designate the page with the better position AND the better CTR as the
+  target; the other one gets an internal link to it, or is merged. Never suggest
+  deleting a page that receives clicks.
+
+`pages`, `queries` (both with deltas, capped at 300 and 500) and `queryPages`
+(capped at 1000) are the raw material for anything else: low-CTR pages for their
+position, dead pages (impressions, zero clicks), new queries, intent mismatch.
+
+Always state the window you read (`period`) and the coverage (how many pages the
+response holds versus the site) before drawing a conclusion.
+
 ### Link network
 
 ```bash
@@ -910,6 +989,9 @@ seconds to wait; wait them and retry once. Never loop.
   volume, intent and cannibalisation. A topic invented in the chat has cleared nothing.
 - Read `rhythm` and `quota.remaining` before promising a user more articles.
 - Read `publication.auto` before offering to publish by hand.
+- A question about the site's own traffic, clicks, positions or queries is a Search
+  Console question: call `GET /sites/:site/search-console` and answer with the real URLs.
+  Never answer it from memory or from a generic SEO rule.
 - Relay `rationale` and `searchVolume` when you present topics. The reasoning is the
   product; a list of titles is not.
 - Answer in the language the user writes to you in. This file is in English; that says
