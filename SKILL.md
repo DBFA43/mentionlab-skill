@@ -954,9 +954,11 @@ carrying `instructions_for_agent`:
 |---|---|---|
 | 400 | `invalid_body` | The JSON body is malformed or a required field is missing. |
 | 401 | `missing_key`, `invalid_key` | No key, wrong key, or a revoked key. Stop, do not retry. |
+| 402 | `subscription_inactive` | The site's subscription is no longer active (cancelled, paused or unpaid). Every endpoint for that site answers the same. Tell the person, point them to the dashboard to reactivate, and stop. Do not retry, do not try another route. |
 | 404 | `not_found` | No such site or article on this account. Re-read `GET /me`. |
 | 404 | `unknown_route` | The URL itself is wrong. Re-read the route list above, and check the HTTP method. |
 | 409 | `already_running`, `already_produced`, `already_published`, `not_ready`, `no_channel`, `already_tracked`, `limit_reached` | The state does not allow this call. Usually not a failure. |
+| 409 | `onboarding_incomplete` | The site never finished its setup in MentionLab. Tell the person to finish it in the dashboard, then stop. |
 | 409 | `competitor_link` | The submitted article names or links a competitor. Remove both and resubmit. |
 | 429 | `rate_limited` | Too many calls. Wait the seconds named in the message, retry once. |
 | 500 | `internal_error` | Our side. Retry once after a few seconds, then stop. |
